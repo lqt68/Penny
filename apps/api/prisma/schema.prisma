@@ -1,0 +1,291 @@
+// Схема бази даних Penny (PostgreSQL + Prisma)
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [pg_trgm]
+}
+
+// ---------- Користувачі та авторизація ----------
+
+/// Єдиний обліковий запис: користувач може бути і автором, і підписником (вимога 2).
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String
+  username     String    @unique
+  displayName  String
+  bio          String    @default("")
+  avatarUrl    String?
+  coverUrl     String?
+  /// [{ label, url }]
+  links        Json      @default("[]")
+  isCreator    Boolean   @default(false)
+  /// Дизайн профілю (вимога 17), див. profileDesignSchema у @penny/shared
+  design       Json?
+  categoryId   String?
+  category     Category? @relation(fields: [categoryId], references: [id])
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  sessions        Session[]
+  resetTokens     PasswordResetToken[]
+  tiers           Tier[]
+  subscriptions   Subscription[]  @relation("Subscriber")
+  subscribers     Subscription[]  @relation("Creator")
+  paidTx          Transaction[]   @relation("Payer")
+  receivedTx      Transaction[]   @relation("Payee")
+  posts           Post[]
+  comments        Comment[]
+  reactions       Reaction[]
+  media           Media[]
+  streams         Stream[]
+  chatMessages    ChatMessage[]
+
+  @@index([displayName(ops: raw("gin_trgm_ops"))], type: Gin, map: "user_display_name_trgm")
+  @@index([username(ops: raw("gin_trgm_ops"))], type: Gin, map: "user_username_trgm")
+}
+
+model Category {
+  id    String @id @default(cuid())
+  slug  String @unique
+  name  String
+  users User[]
+}
+
+/// Refresh-сесії: зберігаємо лише хеш токена, щоб можна було відкликати вхід.
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique
+  userAgent String?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+}
+
+// ---------- Підписки та платежі ----------
+
+/// Рівень підписки (вимога 7). Ієрархія рівнів визначається ціною.
+model Tier {
+  id          String   @id @default(cuid())
+  creatorId   String
+  creator     User     @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  name        String
+  description String   @default("")
+  priceCents  Int
+  currency    String   @default("UAH")
+  perks       String[]
+  position    Int      @default(0)
+  archived    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  subscriptions Subscription[]
+  transactions  Transaction[]
+  posts         Post[]
+  streams       Stream[]
+
+  @@index([creatorId])
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  CANCELED
+  EXPIRED
+}
+
+model Subscription {
+  id                String             @id @default(cuid())
+  subscriberId      String
+  subscriber        User               @relation("Subscriber", fields: [subscriberId], references: [id], onDelete: Cascade)
+  creatorId         String
+  creator           User               @relation("Creator", fields: [creatorId], references: [id], onDelete: Cascade)
+  tierId            String
+  tier              Tier               @relation(fields: [tierId], references: [id])
+  status            SubscriptionStatus @default(ACTIVE)
+  /// true — підписник скасував, доступ діє до кінця оплаченого періоду
+  cancelAtPeriodEnd Boolean            @default(false)
+  currentPeriodEnd  DateTime
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  transactions Transaction[]
+
+  @@unique([subscriberId, creatorId])
+  @@index([creatorId, status])
+}
+
+enum TransactionType {
+  CHARGE
+  UPGRADE
+  RENEWAL
+  REFUND
+}
+
+enum TransactionStatus {
+  SUCCEEDED
+  FAILED
+}
+
+/// Історія транзакцій (вимога 10). Платежі імітуються через PaymentProvider.
+model Transaction {
+  id             String            @id @default(cuid())
+  subscriptionId String?
+  subscription   Subscription?     @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  payerId        String
+  payer          User              @relation("Payer", fields: [payerId], references: [id], onDelete: Cascade)
+  creatorId      String
+  creator        User              @relation("Payee", fields: [creatorId], references: [id], onDelete: Cascade)
+  tierId         String?
+  tier           Tier?             @relation(fields: [tierId], references: [id], onDelete: SetNull)
+  type           TransactionType
+  status         TransactionStatus
+  amountCents    Int
+  currency       String            @default("UAH")
+  provider       String            @default("mock")
+  externalId     String?
+  createdAt      DateTime          @default(now())
+
+  @@index([creatorId, createdAt])
+  @@index([payerId, createdAt])
+}
+
+// ---------- Контент ----------
+
+model Post {
+  id          String    @id @default(cuid())
+  authorId    String
+  author      User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  title       String
+  /// Документ TipTap (JSON)
+  content     Json
+  /// Короткий публічний опис — видно навіть за paywall'ом
+  excerpt     String    @default("")
+  /// null — публікація доступна всім
+  minTierId   String?
+  minTier     Tier?     @relation(fields: [minTierId], references: [id], onDelete: SetNull)
+  publishedAt DateTime  @default(now())
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  media     Media[]
+  comments  Comment[]
+  reactions Reaction[]
+
+  @@index([authorId, publishedAt])
+}
+
+enum MediaKind {
+  IMAGE
+  VIDEO
+}
+
+enum MediaStatus {
+  PENDING
+  READY
+}
+
+model Media {
+  id          String      @id @default(cuid())
+  ownerId     String
+  owner       User        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  postId      String?
+  post        Post?       @relation(fields: [postId], references: [id], onDelete: SetNull)
+  key         String      @unique
+  url         String
+  kind        MediaKind
+  contentType String
+  size        Int
+  status      MediaStatus @default(PENDING)
+  createdAt   DateTime    @default(now())
+
+  @@index([ownerId])
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  postId    String
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  body      String
+  createdAt DateTime @default(now())
+
+  @@index([postId, createdAt])
+}
+
+enum ReactionType {
+  LIKE
+  HEART
+  FIRE
+  CLAP
+}
+
+model Reaction {
+  postId    String
+  post      Post         @relation(fields: [postId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      ReactionType
+  createdAt DateTime     @default(now())
+
+  @@id([postId, userId, type])
+}
+
+// ---------- Трансляції ----------
+
+enum StreamStatus {
+  SCHEDULED
+  LIVE
+  ENDED
+}
+
+model Stream {
+  id          String       @id @default(cuid())
+  creatorId   String
+  creator     User         @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  title       String
+  description String       @default("")
+  minTierId   String?
+  minTier     Tier?        @relation(fields: [minTierId], references: [id], onDelete: SetNull)
+  status      StreamStatus @default(SCHEDULED)
+  /// Назва кімнати LiveKit
+  roomName    String       @unique @default(cuid())
+  startedAt   DateTime?
+  endedAt     DateTime?
+  createdAt   DateTime     @default(now())
+
+  messages ChatMessage[]
+
+  @@index([creatorId, status])
+}
+
+model ChatMessage {
+  id        String   @id @default(cuid())
+  streamId  String
+  stream    Stream   @relation(fields: [streamId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  body      String
+  createdAt DateTime @default(now())
+
+  @@index([streamId, createdAt])
+}
