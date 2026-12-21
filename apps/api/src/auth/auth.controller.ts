@@ -19,18 +19,19 @@ const REFRESH_COOKIE = 'penny_rt';
 
 @ApiTags('auth')
 @Public()
-@Throttle({ default: { ttl: 60_000, limit: 20 } })
 @Controller('auth')
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
   @Post('register')
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
   @ApiZodBody(registerSchema)
   async register(@Body(new ZodPipe(registerSchema)) body: RegisterInput, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     return this.respond(res, await this.auth.register(body, req.headers['user-agent']));
   }
 
   @Post('login')
+  @Throttle({ default: { ttl: 60_000, limit: 20 } })
   @HttpCode(200)
   @ApiZodBody(loginSchema)
   async login(@Body(new ZodPipe(loginSchema)) body: LoginInput, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
@@ -61,6 +62,7 @@ export class AuthController {
   }
 
   @Post('reset-password')
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
   @HttpCode(200)
   @ApiZodBody(resetPasswordSchema)
   async reset(@Body(new ZodPipe(resetPasswordSchema)) body: z.infer<typeof resetPasswordSchema>) {

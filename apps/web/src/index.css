@@ -1,0 +1,36 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-brand-50: #fff7ed;
+  --color-brand-100: #ffedd5;
+  --color-brand-500: #f97316;
+  --color-brand-600: #ea580c;
+  --color-brand-700: #c2410c;
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+}
+
+body {
+  @apply bg-slate-50 text-slate-900 antialiased;
+}
+
+/* Стилі вмісту редактора TipTap та перегляду публікацій */
+.prose-penny {
+  @apply leading-relaxed;
+}
+.prose-penny h1 { @apply text-2xl font-bold mt-4 mb-2; }
+.prose-penny h2 { @apply text-xl font-bold mt-4 mb-2; }
+.prose-penny h3 { @apply text-lg font-semibold mt-3 mb-1; }
+.prose-penny p { @apply my-2; }
+.prose-penny ul { @apply list-disc pl-6 my-2; }
+.prose-penny ol { @apply list-decimal pl-6 my-2; }
+.prose-penny blockquote { @apply border-l-4 border-slate-300 pl-4 italic text-slate-600 my-3; }
+.prose-penny a { @apply text-brand-600 underline; }
+.prose-penny img { @apply rounded-lg my-3 max-w-full; }
+.prose-penny code { @apply bg-slate-100 rounded px-1 text-sm; }
+.prose-penny pre { @apply bg-slate-900 text-slate-100 rounded-lg p-3 overflow-x-auto my-3; }
+.ProseMirror { @apply outline-none; }
+.ProseMirror[contenteditable="true"] { @apply min-h-[240px]; }
+.ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  @apply text-slate-400 float-left h-0 pointer-events-none;
+}

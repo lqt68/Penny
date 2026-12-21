@@ -2,9 +2,11 @@
   "name": "penny",
   "private": true,
   "packageManager": "pnpm@10.28.0",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
-    "dev": "pnpm --filter @penny/shared build && pnpm -r --parallel --filter ./apps/* --filter @penny/shared dev",
+    "dev": "pnpm --filter @penny/shared build && pnpm --parallel --filter \"./apps/*\" --filter @penny/shared dev",
     "build": "pnpm --filter @penny/shared build && pnpm --filter @penny/api build && pnpm --filter @penny/web build",
     "typecheck": "pnpm -r typecheck",
     "db:up": "docker compose up -d",
