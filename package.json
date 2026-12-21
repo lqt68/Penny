@@ -6,6 +6,7 @@
     "node": ">=20"
   },
   "scripts": {
+    "postinstall": "pnpm --filter @penny/shared build",
     "dev": "pnpm --filter @penny/shared build && pnpm --parallel --filter \"./apps/*\" --filter @penny/shared dev",
     "build": "pnpm --filter @penny/shared build && pnpm --filter @penny/api build && pnpm --filter @penny/web build",
     "typecheck": "pnpm -r typecheck",
