@@ -22,7 +22,7 @@ apps/
   web/        React SPA
 packages/
   shared/     Спільні Zod-схеми і типи (бекенд і фронтенд валідують однаково)
-docker-compose.yml   Postgres, MinIO, Mailpit, LiveKit
+docker-compose.yml   Postgres, MinIO (збірка pgsty/minio), Mailpit, LiveKit
 ```
 
 ## Запуск локально
@@ -47,7 +47,7 @@ pnpm dev                              # API :3000 + SPA :5173
 **Корисні адреси**
 - Swagger UI: http://localhost:3000/api/docs
 - Пошта (листи відновлення пароля): http://localhost:8025
-- Консоль MinIO: http://localhost:9001 (penny / pennysecret)
+- Консоль MinIO: http://localhost:9001 (penny / pennysecret). Бакет `penny-media` API створює сам під час старту.
 - Prisma Studio: `pnpm db:studio`
 
 ### Postman
