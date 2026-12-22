@@ -35,7 +35,7 @@ docker compose up -d                  # БД, сховище, пошта, стр
 cp apps/api/.env.example apps/api/.env
 pnpm db:migrate                       # створює таблиці
 pnpm db:seed                          # категорії + демо-дані
-pnpm dev                              # API :3000 + SPA :5173
+pnpm dev                              # API :4000 + SPA :5173
 ```
 
 Відкрийте http://localhost:5173.
@@ -45,14 +45,14 @@ pnpm dev                              # API :3000 + SPA :5173
 - `fan@penny.local` — підписник.
 
 **Корисні адреси**
-- Swagger UI: http://localhost:3000/api/docs
+- Swagger UI: http://localhost:4000/api/docs
 - Пошта (листи відновлення пароля): http://localhost:8025
 - Консоль MinIO: http://localhost:9001 (penny / pennysecret). Бакет `penny-media` API створює сам під час старту.
 - Prisma Studio: `pnpm db:studio`
 
 ### Postman
 
-Імпортуйте `http://localhost:3000/api/docs-json` (Import → Link): Postman створить колекцію з усіма ендпоінтами.
+Імпортуйте `http://localhost:4000/api/docs-json` (Import → Link): Postman створить колекцію з усіма ендпоінтами.
 Для захищених запитів: виконайте `POST /api/auth/login`, скопіюйте `accessToken` і вкажіть його як Bearer Token на рівні колекції.
 
 ## Відповідність функціональним вимогам

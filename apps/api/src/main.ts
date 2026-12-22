@@ -15,7 +15,7 @@ async function bootstrap() {
   app.enableCors({ origin, credentials: true });
   app.enableShutdownHooks();
 
-  // Swagger UI: http://localhost:3000/api/docs, JSON для імпорту в Postman: /api/docs-json
+  // Swagger UI: http://localhost:4000/api/docs, JSON для імпорту в Postman: /api/docs-json
   const config = new DocumentBuilder()
     .setTitle('Penny API')
     .setDescription('REST API платформи підтримки авторів Penny')
@@ -26,7 +26,7 @@ async function bootstrap() {
     jsonDocumentUrl: 'api/docs-json',
   });
 
-  const port = Number(process.env.PORT ?? 3000);
+  const port = Number(process.env.PORT ?? 4000);
   await app.listen(port);
   console.log(`Penny API: http://localhost:${port}/api  (docs: /api/docs)`);
 }
