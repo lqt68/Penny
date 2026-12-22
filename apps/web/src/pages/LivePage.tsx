@@ -1,5 +1,5 @@
 import '@livekit/components-styles';
-import { LiveKitRoom, RoomAudioRenderer, VideoTrack, useTracks } from '@livekit/components-react';
+import { LiveKitRoom, RoomAudioRenderer, StartAudio, VideoTrack, useTracks } from '@livekit/components-react';
 import type { StreamDto } from '@penny/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Track } from 'livekit-client';
@@ -92,6 +92,8 @@ export function LivePage() {
             <LiveKitRoom serverUrl={token.data.url} token={token.data.token} connect video={isOwner} audio={isOwner} className="size-full" onError={(e) => toast.error(`Відео: ${e.message}`)}>
               <StageVideo isOwner={isOwner} />
               <RoomAudioRenderer />
+              {/* Браузер блокує звук, доки глядач не клікне на сторінці (наприклад, після оновлення): кнопка видима лише тоді */}
+              <StartAudio label="Увімкнути звук" className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-900 shadow-lg" />
             </LiveKitRoom>
           ) : token.error ? (
             <div className="flex size-full items-center justify-center p-4 text-center">{errorMessage(token.error)}</div>
@@ -130,7 +132,10 @@ function ChatPanel({ streamId, enabled }: { streamId: string; enabled: boolean }
   const { messages, connected, error, send } = useStreamChat(streamId, enabled);
   const [text, setText] = useState('');
   const bottom = useRef<HTMLDivElement>(null);
-  useEffect(() => bottom.current?.scrollIntoView({ behavior: 'smooth' }), [messages.length]);
+  // Фігурні дужки потрібні: у нових версіях Chrome scrollIntoView повертає Promise, а ефект не може його повертати
+  useEffect(() => {
+    bottom.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages.length]);
 
   return (
     <Card className="flex h-[480px] flex-col p-0! lg:h-auto">
