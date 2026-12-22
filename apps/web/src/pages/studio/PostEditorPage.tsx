@@ -6,14 +6,16 @@ import { useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { MediaUploader } from '@/components/MediaUploader';
 import { RichTextEditor } from '@/components/RichText';
-import { Button, Card, Field, Input, PageLoader } from '@/components/ui';
+import { Button, Card, EmptyState, Field, Input, PageLoader } from '@/components/ui';
 import { api, errorMessage } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 import { uploadFile } from '@/lib/upload';
 
 /** Створення та редагування публікації з WYSIWYG-редактором і медіа (вимоги 4, 5, 8). */
 export function PostEditorPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const qc = useQueryClient();
   const existing = useQuery({ queryKey: ['post', id], queryFn: () => api.get<PostDto>(`/posts/${id}`), enabled: !!id });
   const tiers = useQuery({ queryKey: ['tiers', 'mine'], queryFn: () => api.get<TierDto[]>('/tiers/mine') });
@@ -72,6 +74,11 @@ export function PostEditorPage() {
   }
 
   if (id && existing.isLoading) return <PageLoader />;
+  if (id && !existing.data) return <EmptyState title="Публікацію не знайдено" />;
+  if (existing.data && existing.data.author.id !== user?.id) return <EmptyState title="Це публікація іншого автора" text="Редагувати можна лише власні публікації." />;
+
+  // Архівованого рівня немає у списку, але публікація досі може бути закрита ним
+  const archivedTier = tiers.data && existing.data?.requiredTier && !tiers.data.some((t) => t.id === existing.data.requiredTier!.id) ? existing.data.requiredTier : null;
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
@@ -87,6 +94,7 @@ export function PostEditorPage() {
             {tiers.data?.map((t) => (
               <option key={t.id} value={t.id}>Від рівня «{t.name}» ({formatMoney(t.priceCents, t.currency)})</option>
             ))}
+            {archivedTier && <option value={archivedTier.id}>Від рівня «{archivedTier.name}» (архівний)</option>}
           </select>
         </Field>
         <div className="space-y-1">

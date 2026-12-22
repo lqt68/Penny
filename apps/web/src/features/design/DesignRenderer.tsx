@@ -33,6 +33,7 @@ export function DesignRenderer({ design, profile, renderPosts, selectedId, onSel
               id={b.type === 'tiers' ? 'tiers' : undefined}
               onClick={onSelect ? () => onSelect(b.id) : undefined}
               className={cn(
+                b.type === 'tiers' && 'scroll-mt-20',
                 onSelect && 'cursor-pointer outline-2 outline-offset-4 outline-transparent hover:outline-dashed hover:outline-(--acc)',
                 selectedId === b.id && 'outline-solid! outline-(--acc)!',
                 b.hidden && 'opacity-40',

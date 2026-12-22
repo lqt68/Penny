@@ -3,6 +3,7 @@ import { Route, Routes } from 'react-router';
 import { Layout } from './components/Layout';
 import { RequireAuth } from './components/RequireAuth';
 import { EmptyState, PageLoader } from './components/ui';
+import { useAuth } from './lib/auth';
 import { ForgotPasswordPage, LoginPage, RegisterPage, ResetPasswordPage } from './pages/auth/AuthPages';
 import { CreatorPage } from './pages/CreatorPage';
 import { ExplorePage } from './pages/ExplorePage';
@@ -23,6 +24,9 @@ const LiveListPage = lazy(() => import('./pages/LivePage').then((m) => ({ defaul
 const LivePage = lazy(() => import('./pages/LivePage').then((m) => ({ default: m.LivePage })));
 
 export default function App() {
+  const { loading } = useAuth();
+  // Чекаємо відновлення сесії: інакше після F5 перші запити підуть без токена і сервер відповість як гостю (paywall)
+  if (loading) return <PageLoader />;
   return (
     <Suspense fallback={<PageLoader />}>
     <Routes>

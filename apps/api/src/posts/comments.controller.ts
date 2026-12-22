@@ -40,8 +40,8 @@ export class CommentsController {
   @HttpCode(204)
   async remove(@CurrentUser() user: AuthUser, @Param('id') id: string) {
     const c = await this.prisma.comment.findUnique({ where: { id }, include: { post: true } });
-    if (!c) throw new NotFoundException();
-    if (c.authorId !== user.id && c.post.authorId !== user.id) throw new ForbiddenException();
+    if (!c) throw new NotFoundException('Коментар не знайдено');
+    if (c.authorId !== user.id && c.post.authorId !== user.id) throw new ForbiddenException('Видалити можна лише власний коментар');
     await this.prisma.comment.delete({ where: { id } });
   }
 }

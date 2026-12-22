@@ -51,8 +51,8 @@ export class MediaController {
   @Post(':id/complete')
   async complete(@CurrentUser() user: AuthUser, @Param('id') id: string) {
     const media = await this.prisma.media.findUnique({ where: { id } });
-    if (!media) throw new NotFoundException();
-    if (media.ownerId !== user.id) throw new ForbiddenException();
+    if (!media) throw new NotFoundException('Файл не знайдено');
+    if (media.ownerId !== user.id) throw new ForbiddenException('Це файл іншого користувача');
     const head = await this.storage.head(media.key);
     if (!head) throw new BadRequestException('Файл ще не завантажено');
     return toMedia(await this.prisma.media.update({ where: { id }, data: { status: 'READY', size: head.size } }));

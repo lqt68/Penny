@@ -44,7 +44,7 @@ export function StudioTiersPage() {
   const remove = useMutation({
     mutationFn: (id: string) => api.del<{ archived: boolean }>(`/tiers/${id}`),
     onSuccess: (r) => {
-      toast.success(r.archived ? 'Рівень архівовано (є підписники або платежі)' : 'Рівень видалено');
+      toast.success(r.archived ? 'Рівень архівовано: він уже використовується' : 'Рівень видалено');
       qc.invalidateQueries({ queryKey: ['tiers'] });
       setToDelete(null);
     },
@@ -112,7 +112,7 @@ export function StudioTiersPage() {
         danger
         title="Видалити рівень?"
         confirmText="Видалити"
-        text="Якщо на рівні є підписники або платежі, його буде архівовано: нові підписки стануть недоступні, а історія збережеться."
+        text="Якщо рівень уже має підписників, платежі, публікації або трансляції, його буде архівовано: нові підписки стануть недоступні, а платний контент залишиться закритим."
       />
     </div>
   );

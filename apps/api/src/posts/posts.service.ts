@@ -141,7 +141,7 @@ export class PostsService {
   private async own(userId: string, id: string) {
     const p = await this.prisma.post.findUnique({ where: { id } });
     if (!p) throw new NotFoundException('Публікацію не знайдено');
-    if (p.authorId !== userId) throw new ForbiddenException();
+    if (p.authorId !== userId) throw new ForbiddenException('Це публікація іншого автора');
     return p;
   }
 }

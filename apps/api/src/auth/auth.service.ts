@@ -8,6 +8,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { TokenService } from './token.service';
 
 const RESET_TTL_MS = 60 * 60 * 1000;
+/** Скільки ще діє старий refresh-токен після ротації: дві вкладки можуть оновитися одночасно з тим самим cookie. */
+const REFRESH_GRACE_MS = 30_000;
 
 @Injectable()
 export class AuthService {
@@ -36,7 +38,7 @@ export class AuthService {
     return this.issue(user, userAgent);
   }
 
-  /** Ротація refresh-токена: старий видаляється, видається новий. */
+  /** Ротація refresh-токена: видається новий, а старий доживає короткий пільговий період. */
   async refresh(refreshToken: string | undefined, userAgent?: string) {
     if (!refreshToken) throw new UnauthorizedException('Сесія відсутня');
     const session = await this.prisma.session.findUnique({
@@ -44,7 +46,10 @@ export class AuthService {
       include: { user: true },
     });
     if (!session || session.expiresAt < new Date()) throw new UnauthorizedException('Сесія завершилась');
-    await this.prisma.session.delete({ where: { id: session.id } });
+    const graceEnd = new Date(Date.now() + REFRESH_GRACE_MS);
+    // Умова gt не дає подовжувати пільговий період повторними запитами
+    await this.prisma.session.updateMany({ where: { id: session.id, expiresAt: { gt: graceEnd } }, data: { expiresAt: graceEnd } });
+    await this.prisma.session.deleteMany({ where: { userId: session.userId, expiresAt: { lt: new Date() } } });
     return this.issue(session.user, userAgent);
   }
 

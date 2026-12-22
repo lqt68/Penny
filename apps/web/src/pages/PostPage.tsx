@@ -7,12 +7,15 @@ import { PostCard } from '@/components/PostCard';
 import { Button, EmptyState, PageLoader } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { useScrollToHash } from '@/lib/useScrollToHash';
 
 export function PostPage() {
   const { id = '' } = useParams();
   const { user } = useAuth();
   const navigate = useNavigate();
   const { data: post, isLoading } = useQuery({ queryKey: ['post', id], queryFn: () => api.get<PostDto>(`/posts/${id}`) });
+
+  useScrollToHash(!!post);
 
   if (isLoading) return <PageLoader />;
   if (!post) return <EmptyState title="Публікацію не знайдено" />;

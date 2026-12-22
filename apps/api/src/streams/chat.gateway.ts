@@ -60,9 +60,9 @@ export class ChatGateway implements OnGatewayConnection {
     const now = Date.now();
     if (client.data.lastMessageAt && now - client.data.lastMessageAt < 700) return { ok: false, error: 'Занадто часто' };
     client.data.lastMessageAt = now;
-    if (!client.rooms.has(this.room(body.streamId)) || !(await this.streams.canChat(body.streamId, user.id))) {
-      return { ok: false, error: 'Немає доступу до чату' };
-    }
+    if (!client.rooms.has(this.room(body.streamId))) return { ok: false, error: 'Немає доступу до чату' };
+    const denial = await this.streams.chatDenial(body.streamId, user.id);
+    if (denial) return { ok: false, error: denial };
     const msg = await this.streams.addMessage(body.streamId, user.id, text);
     this.server.to(this.room(body.streamId)).emit('message', msg);
     return { ok: true };

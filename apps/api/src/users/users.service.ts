@@ -21,7 +21,7 @@ export class UsersService {
 
   async me(userId: string): Promise<MeDto> {
     const u = await this.prisma.user.findUnique({ where: { id: userId }, include: { category: true } });
-    if (!u) throw new NotFoundException();
+    if (!u) throw new NotFoundException('Користувача не знайдено');
     return {
       ...toPublicUser(u),
       email: u.email,

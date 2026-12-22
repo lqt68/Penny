@@ -16,23 +16,28 @@ export function Comments({ postId, postAuthorId }: { postId: string; postAuthorI
   const [body, setBody] = useState('');
   const { data, isLoading } = useQuery({ queryKey: ['comments', postId], queryFn: () => api.get<CommentDto[]>(`/posts/${postId}/comments`) });
 
+  // Разом зі списком оновлюємо й лічильник коментарів у картках публікації
+  const refresh = () => {
+    for (const queryKey of [['comments', postId], ['post', postId], ['posts'], ['feed']]) qc.invalidateQueries({ queryKey });
+  };
+
   const add = useMutation({
     mutationFn: () => api.post<CommentDto>(`/posts/${postId}/comments`, { body }),
     onSuccess: () => {
       setBody('');
-      qc.invalidateQueries({ queryKey: ['comments', postId] });
+      refresh();
       toast.success('Коментар додано');
     },
     onError: (e) => toast.error(errorMessage(e)),
   });
   const remove = useMutation({
     mutationFn: (id: string) => api.del(`/comments/${id}`),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['comments', postId] }),
+    onSuccess: refresh,
     onError: (e) => toast.error(errorMessage(e)),
   });
 
   return (
-    <section id="comments" className="space-y-4">
+    <section id="comments" className="scroll-mt-20 space-y-4">
       <h2 className="text-lg font-semibold">Коментарі {data ? `(${data.length})` : ''}</h2>
       {user ? (
         <form

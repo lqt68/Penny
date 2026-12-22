@@ -118,7 +118,7 @@ export function LivePage() {
           {stream.description && <p className="w-full text-sm text-slate-600">{stream.description}</p>}
         </Card>
       </div>
-      <ChatPanel streamId={id} enabled={!stream.locked} />
+      <ChatPanel streamId={id} enabled={!stream.locked} ended={stream.status === 'ENDED'} />
     </div>
   );
 }
@@ -130,7 +130,7 @@ function StageVideo({ isOwner }: { isOwner: boolean }) {
   return <VideoTrack trackRef={track} className="size-full object-contain" />;
 }
 
-function ChatPanel({ streamId, enabled }: { streamId: string; enabled: boolean }) {
+function ChatPanel({ streamId, enabled, ended }: { streamId: string; enabled: boolean; ended: boolean }) {
   const { user } = useAuth();
   const { messages, connected, error, send } = useStreamChat(streamId, enabled);
   const [text, setText] = useState('');
@@ -161,7 +161,8 @@ function ChatPanel({ streamId, enabled }: { streamId: string; enabled: boolean }
         )}
         <div ref={bottom} />
       </div>
-      {enabled && user && !error && (
+      {enabled && ended && <p className="border-t border-slate-100 p-3 text-center text-sm text-slate-500">Трансляцію завершено, чат закрито</p>}
+      {enabled && !ended && user && !error && (
         <form
           className="flex gap-2 border-t border-slate-100 p-3"
           onSubmit={async (e) => {

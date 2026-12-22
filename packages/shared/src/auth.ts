@@ -13,10 +13,12 @@ export const passwordSchema = z
   .regex(/[A-Za-z]/, 'Має містити літеру')
   .regex(/\d/, 'Має містити цифру');
 
+export const displayNameSchema = z.string().trim().min(1, "Вкажіть ім'я").max(60, 'Максимум 60 символів');
+
 export const registerSchema = z.object({
   email: z.email('Некоректний email'),
   username: usernameSchema,
-  displayName: z.string().min(1).max(60),
+  displayName: displayNameSchema,
   password: passwordSchema,
 });
 export type RegisterInput = z.infer<typeof registerSchema>;
@@ -32,12 +34,13 @@ export const resetPasswordSchema = z.object({ token: z.string().min(10), passwor
 
 export const externalLinkSchema = z.object({
   label: z.string().min(1).max(40),
-  url: z.url('Некоректне посилання'),
+  // Лише http(s): інакше можна зберегти javascript: та інші небезпечні адреси
+  url: z.url({ protocol: /^https?$/, error: 'Некоректне посилання: потрібна адреса з http:// або https://' }),
 });
 export type ExternalLink = z.infer<typeof externalLinkSchema>;
 
 export const updateProfileSchema = z.object({
-  displayName: z.string().min(1).max(60).optional(),
+  displayName: displayNameSchema.optional(),
   username: usernameSchema.optional(),
   bio: z.string().max(2000).optional(),
   avatarUrl: z.url().nullable().optional(),

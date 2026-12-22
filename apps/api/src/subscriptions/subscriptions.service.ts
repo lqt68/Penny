@@ -98,8 +98,8 @@ export class SubscriptionsService {
   /** Скасування: доступ зберігається до кінця оплаченого періоду. */
   async cancel(userId: string, subscriptionId: string) {
     const sub = await this.prisma.subscription.findUnique({ where: { id: subscriptionId } });
-    if (!sub) throw new NotFoundException();
-    if (sub.subscriberId !== userId) throw new ForbiddenException();
+    if (!sub) throw new NotFoundException('Підписку не знайдено');
+    if (sub.subscriberId !== userId) throw new ForbiddenException('Це підписка іншого користувача');
     return this.toDto(await this.prisma.subscription.update({ where: { id: sub.id }, data: { cancelAtPeriodEnd: true }, include }));
   }
 

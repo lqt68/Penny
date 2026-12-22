@@ -46,6 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const r = await api.post<{ accessToken: string }>('/auth/register', input);
         tokenStore.set(r.accessToken);
         await reload();
+        qc.invalidateQueries();
       },
       logout: async () => {
         await api.post('/auth/logout').catch(() => undefined);

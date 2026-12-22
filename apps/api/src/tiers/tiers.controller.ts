@@ -56,21 +56,29 @@ export class TiersController {
     return toTier(await this.prisma.tier.update({ where: { id }, data: body }));
   }
 
-  /** Рівень з підписниками архівується, а не видаляється, щоб не ламати історію платежів. */
+  /**
+   * Рівень, який десь використовується, архівується, а не видаляється: так зберігається історія платежів,
+   * а платні публікації й трансляції цього рівня не стають публічними (minTierId не обнуляється).
+   */
   @Delete(':id')
   async remove(@CurrentUser() user: AuthUser, @Param('id') id: string) {
     await this.own(user.id, id);
-    const active = await this.prisma.subscription.count({ where: { tierId: id, status: 'ACTIVE' } });
-    const txs = await this.prisma.transaction.count({ where: { tierId: id } });
-    if (active || txs) await this.prisma.tier.update({ where: { id }, data: { archived: true } });
+    const used = await Promise.all([
+      this.prisma.subscription.count({ where: { tierId: id } }),
+      this.prisma.transaction.count({ where: { tierId: id } }),
+      this.prisma.post.count({ where: { minTierId: id } }),
+      this.prisma.stream.count({ where: { minTierId: id } }),
+    ]);
+    const archived = used.some((n) => n > 0);
+    if (archived) await this.prisma.tier.update({ where: { id }, data: { archived: true } });
     else await this.prisma.tier.delete({ where: { id } });
-    return { archived: Boolean(active || txs) };
+    return { archived };
   }
 
   private async own(userId: string, id: string) {
     const tier = await this.prisma.tier.findUnique({ where: { id } });
     if (!tier) throw new NotFoundException('Рівень не знайдено');
-    if (tier.creatorId !== userId) throw new ForbiddenException();
+    if (tier.creatorId !== userId) throw new ForbiddenException('Це рівень іншого автора');
     return tier;
   }
 }

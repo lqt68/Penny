@@ -60,7 +60,9 @@ export class StreamsService {
 
   async setStatus(userId: string, id: string, status: 'LIVE' | 'ENDED') {
     const s = await this.get(id);
-    if (s.creatorId !== userId) throw new ForbiddenException();
+    if (s.creatorId !== userId) throw new ForbiddenException('Це трансляція іншого автора');
+    if (s.status === status) return this.toDto(s, userId);
+    if (s.status === 'ENDED') throw new BadRequestException('Завершену трансляцію не можна почати знову');
     const updated = await this.prisma.stream.update({
       where: { id },
       data: status === 'LIVE' ? { status, startedAt: new Date() } : { status, endedAt: new Date() },
@@ -85,9 +87,11 @@ export class StreamsService {
     return { url: this.config.get('LIVEKIT_URL', 'ws://localhost:7880'), token: await at.toJwt(), canPublish: isOwner };
   }
 
-  async canChat(streamId: string, userId: string) {
+  /** Причина, чому користувач не може писати в чат (null, якщо може). */
+  async chatDenial(streamId: string, userId: string) {
     const dto = await this.one(streamId, userId).catch(() => null);
-    return Boolean(dto && !dto.locked);
+    if (!dto || dto.locked) return 'Немає доступу до чату';
+    return dto.status === 'ENDED' ? 'Трансляцію завершено, чат закрито' : null;
   }
 
   async messages(streamId: string, viewerId?: string): Promise<ChatMessageDto[]> {

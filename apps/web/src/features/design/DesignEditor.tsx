@@ -19,14 +19,18 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, Eye, EyeOff, GripVertical, Monitor, Plus, Save, Smartphone, Trash2, Upload } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { useBlocker } from 'react-router';
 import { toast } from 'sonner';
-import { Button, Card, Field, Modal, PageLoader } from '@/components/ui';
+import { Button, Card, ConfirmModal, Field, Modal, PageLoader } from '@/components/ui';
 import { api, errorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/utils';
 import { BlockSettings } from './BlockSettings';
 import { DesignRenderer } from './DesignRenderer';
 import { FONT_LABELS, RADIUS_LABELS } from './theme';
+
+/** Стабільний запис дизайну: порядок ключів після відповіді сервера інший, тому порівнюємо після нормалізації схемою. */
+const canonical = (d: ProfileDesign) => JSON.stringify(profileDesignSchema.safeParse(d).data ?? d);
 
 /**
  * Редактор дизайну профілю (вимога 17):
@@ -49,7 +53,16 @@ export function DesignEditor() {
   const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
   const [addOpen, setAddOpen] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
-  const dirty = design && saved.data && JSON.stringify(design) !== JSON.stringify(saved.data);
+  const dirty = !!design && !!saved.data && canonical(design) !== canonical(saved.data);
+  // Попередження про незбережені зміни: перехід усередині сайту та закриття або оновлення вкладки
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && currentLocation.pathname !== nextLocation.pathname);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
 
   useEffect(() => {
     if (saved.data && !design) setDesign(saved.data);
@@ -94,7 +107,14 @@ export function DesignEditor() {
 
   async function importFile(file: File) {
     try {
-      const parsed = designExportSchema.safeParse(JSON.parse(await file.text()));
+      const text = await file.text();
+      let json: unknown;
+      try {
+        json = JSON.parse(text);
+      } catch {
+        throw new Error('Файл пошкоджений: його не вдалося прочитати як дизайн Penny');
+      }
+      const parsed = designExportSchema.safeParse(json);
       if (!parsed.success) throw new Error('Файл не є дизайном Penny або має непідтримувану версію');
       setDesign(parsed.data.design);
       toast.success('Дизайн імпортовано. Не забудьте зберегти.');
@@ -118,7 +138,10 @@ export function DesignEditor() {
           <button className={cn('rounded-md p-1.5', device === 'mobile' && 'bg-slate-100')} onClick={() => setDevice('mobile')} title="Мобільний"><Smartphone className="size-4" /></button>
         </div>
         <Button variant="outline" size="sm" onClick={() => fileInput.current?.click()}><Upload className="size-4" /> Імпорт</Button>
-        <input ref={fileInput} type="file" accept=".json,application/json" hidden onChange={(e) => e.target.files?.[0] && importFile(e.target.files[0])} />
+        <input ref={fileInput} type="file" accept=".json,application/json" hidden onChange={(e) => {
+          if (e.target.files?.[0]) importFile(e.target.files[0]);
+          e.target.value = ''; // щоб той самий файл можна було імпортувати ще раз
+        }} />
         <Button variant="outline" size="sm" onClick={exportFile}><Download className="size-4" /> Експорт .penny.json</Button>
         <Button size="sm" onClick={trySave} loading={save.isPending} disabled={!dirty}><Save className="size-4" /> Зберегти</Button>
       </div>
@@ -233,6 +256,15 @@ export function DesignEditor() {
         </div>
       </div>
 
+      <ConfirmModal
+        open={blocker.state === 'blocked'}
+        onClose={() => blocker.reset?.()}
+        onConfirm={() => blocker.proceed?.()}
+        danger
+        title="Вийти без збереження?"
+        confirmText="Вийти без збереження"
+        text="У дизайні є незбережені зміни. Якщо вийти зараз, вони зникнуть."
+      />
       <Modal open={addOpen} onClose={() => setAddOpen(false)} title="Додати блок">
         <div className="grid grid-cols-2 gap-2">
           {(Object.keys(BLOCK_LABELS) as DesignBlockType[]).map((t) => (
