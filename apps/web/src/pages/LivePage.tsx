@@ -93,7 +93,10 @@ export function LivePage() {
               <StageVideo isOwner={isOwner} />
               <RoomAudioRenderer />
               {/* Браузер блокує звук, доки глядач не клікне на сторінці (наприклад, після оновлення): кнопка видима лише тоді */}
-              <StartAudio label="Увімкнути звук" className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-900 shadow-lg" />
+              <div className="absolute bottom-4 left-1/2 -translate-x-1/2">
+                {/* «!» перебиває стилі LiveKit, які не лежать у шарах Tailwind */}
+                <StartAudio label="Увімкнути звук" className="static! transform-none! rounded-lg bg-white! px-4 py-2 text-sm font-semibold text-slate-900! shadow-lg" />
+              </div>
             </LiveKitRoom>
           ) : token.error ? (
             <div className="flex size-full items-center justify-center p-4 text-center">{errorMessage(token.error)}</div>
